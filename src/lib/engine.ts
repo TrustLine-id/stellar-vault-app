@@ -16,6 +16,10 @@ export type EngineInfo = {
   trustlineOn: boolean | null;
   sanctionsOn: boolean | null;
   sanctionsKey: string | null;
+  /** Admin transfer delay in seconds; null if it could not be read. */
+  transferDelay: number | null;
+  /** Transfer started by `begin_admin_transfer`, waiting for the new admin to accept it. */
+  pendingAdmin: { newAdmin: string; acceptAfter: Date } | null;
 };
 
 /** The contract's instance storage, by key name. */
@@ -43,16 +47,35 @@ export async function readEngine(address: string): Promise<EngineInfo> {
     codeHash(address),
     view<number>(cfg, address, "version").catch(() => null),
   ]);
+  const delay = await view<bigint | number>(cfg, address, "admin_transfer_delay").catch(() => null);
+  const p = s.PendingAdmin as { new_admin?: unknown; accept_after?: unknown } | undefined;
   return {
     address, codeHash: hash, knownCode: hash === WASM.engine, version: version == null ? null : Number(version),
     admin: str(s.Admin), registry: str(s.Registry),
     trustlineOn: bool(s.TrustlineOracleEnabled), sanctionsOn: bool(s.SanctionsOracleEnabled), sanctionsKey: str(s.SanctionsKey),
+    transferDelay: delay == null ? null : Number(delay),
+    pendingAdmin: p && typeof p.new_admin === "string" && p.accept_after != null
+      ? { newAdmin: p.new_admin, acceptAfter: new Date(Number(p.accept_after) * 1000) } : null,
   };
 }
 
-/** Hand the engine's administration over (its `transfer_admin`). Signed by the current admin, not checked by Trustline. */
+/**
+ * Start handing the engine's administration over (`begin_admin_transfer`): the new admin accepts it
+ * after the delay, and the current admin can cancel it until then. Signed by the current admin, not
+ * checked by Trustline.
+ */
 export async function transferEngineAdmin(e: EngineInfo, admin: string, newAdmin: string, sign: Signer): Promise<string> {
-  return invoke(cfg, admin, e.address, "transfer_admin", [new Address(newAdmin).toScVal()], sign);
+  return invoke(cfg, admin, e.address, "begin_admin_transfer", [new Address(newAdmin).toScVal()], sign);
+}
+
+/** Withdraw a transfer that has not been accepted yet. Signed by the current admin. */
+export async function cancelEngineAdminTransfer(e: EngineInfo, admin: string, sign: Signer): Promise<string> {
+  return invoke(cfg, admin, e.address, "cancel_admin_transfer", [], sign);
+}
+
+/** Take over the engine once the delay has passed. Signed by the new admin. */
+export async function acceptEngineAdmin(e: EngineInfo, newAdmin: string, sign: Signer): Promise<string> {
+  return invoke(cfg, newAdmin, e.address, "accept_admin_transfer", [], sign);
 }
 
 /** Switch the engine's Trustline check on or off, the sanctions settings kept as they are. Signed by the engine's admin. */

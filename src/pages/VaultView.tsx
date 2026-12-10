@@ -10,7 +10,7 @@ import { Address, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 import { useApp } from "../state";
 import { cfg, EARLIER_CODE, explorer, REFERENCE_VAULT, TRUSTLINE } from "../lib/config";
 import { toBaseUnits, view } from "../lib/chain";
-import { readEngine, switchTrustline, transferEngineAdmin, type EngineInfo } from "../lib/engine";
+import { acceptEngineAdmin, cancelEngineAdminTransfer, readEngine, switchTrustline, transferEngineAdmin, type EngineInfo } from "../lib/engine";
 import { feeProblems, fmtFees, type Fees } from "../lib/fees";
 import {
   call, checkedPrototypes, CHECKED, MIN_EXIT_SHARES, OP_KINDS, splitPrototypes, opExecution, opLabel, opScVal, SHARE_OFFSET, simulate,
@@ -833,6 +833,10 @@ function TrustlineSwitch({ v, engine, refresh }: P & { engine: EngineInfo | null
   const on = v.info.trustlineOn !== false;
   const isAdmin = !!me && !!engine.admin && engine.admin === me.address;
   const canSign = !!me && !me.readOnly;
+  const wait = engine.transferDelay != null ? fmtDelay(engine.transferDelay) : "the transfer delay";
+  const pending = engine.pendingAdmin;
+  const isNext = !!me && !!pending && pending.newAdmin === me.address;
+  const due = !!pending && pending.acceptAfter.getTime() <= Date.now();
   return (
     <>
       <div className="card stack sm">
@@ -843,11 +847,25 @@ function TrustlineSwitch({ v, engine, refresh }: P & { engine: EngineInfo | null
       </div>
       <div className="card stack sm">
         <h3 style={{ margin: 0 }}>Hand the engine over</h3>
-        <div className="row" style={{ flexWrap: "nowrap" }}>
-          <input className="mono" value={next} onChange={(e) => setNext(e.target.value)} placeholder="New admin G… or C…" />
-          <button className="btn danger" disabled={!isAdmin || !canSign || !!busy || !valid} onClick={() => { if (confirm(`Hand the Validation Engine over to ${next.trim()}? Only it can switch Trustline afterwards.`)) run("Hand the engine over", () => transferEngineAdmin(engine, me!.address, next.trim(), sign))(); }}>Hand over</button>
-        </div>
-        <Note>For a real vault, a multisig account or a safe: whoever holds it can let every call through.</Note>
+        {pending ? (
+          // A transfer is waiting: the current admin may withdraw it, the new admin accepts it after the delay.
+          <>
+            <div className="small">Transfer to <Addr a={pending.newAdmin} size={16} /> waiting: <span className={due ? "ok" : "warn"}>{due ? "it can accept it now" : `it can accept it from ${pending.acceptAfter.toLocaleString()}`}</span>.</div>
+            <div className="row">
+              <button className="btn" disabled={!isAdmin || !canSign || !!busy} title={isAdmin ? undefined : "Connect the Trustline owner's account"} onClick={run("Cancel the transfer", () => cancelEngineAdminTransfer(engine, me!.address, sign))}>Cancel the transfer</button>
+              <button className="btn primary" disabled={!isNext || !canSign || !due || !!busy} title={isNext ? undefined : "Connect the new admin's account"} onClick={run("Take over the engine", () => acceptEngineAdmin(engine, me!.address, sign))}>Accept</button>
+            </div>
+            <Note>A contract admin (a timelock, a multisig contract) accepts by calling the engine's <code>accept_admin_transfer</code> itself.</Note>
+          </>
+        ) : (
+          <>
+            <div className="row" style={{ flexWrap: "nowrap" }}>
+              <input className="mono" value={next} onChange={(e) => setNext(e.target.value)} placeholder="New admin G… or C…" />
+              <button className="btn danger" disabled={!isAdmin || !canSign || !!busy || !valid} onClick={() => { if (confirm(`Start handing the Validation Engine over to ${next.trim()}? It can accept after ${wait}; until then you can cancel.`)) run("Hand the engine over", () => transferEngineAdmin(engine, me!.address, next.trim(), sign))(); }}>Hand over</button>
+            </div>
+            <Note>In two steps: the new admin accepts after {wait}, and you can cancel until then. For a real vault, a multisig account or a safe: whoever holds it can let every call through.</Note>
+          </>
+        )}
       </div>
       {busy && <div className="banner info">{busy}…</div>}{banner}
     </>
@@ -914,8 +932,11 @@ function Admin({ v, refresh }: P) {
   const { me } = useApp();
   const r = useRoles(v);
   const [engine, setEngine] = useState<EngineInfo | null>(null);
-  useEffect(() => { readEngine(v.info.engine).then(setEngine).catch(() => setEngine(null)); }, [v.info.engine, v.info.trustlineOn]);
+  const loadEngine = () => readEngine(v.info.engine).then(setEngine).catch(() => setEngine(null));
+  useEffect(() => { loadEngine(); }, [v.info.engine, v.info.trustlineOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const refreshAll = async () => { await refresh(); await loadEngine(); };
   const isEngineAdmin = !!me && !!engine?.admin && engine.admin === me.address;
+  const isNextEngineAdmin = !!me && engine?.pendingAdmin?.newAdmin === me.address;
   return (
     <div className="stack" style={{ gap: 20 }}>
       <OwnerActions v={v} refresh={refresh} />
@@ -927,9 +948,9 @@ function Admin({ v, refresh }: P) {
       <RoleSection title="Queue manager" who={r.queueManager} holder={v.info.queueManager} what="Cancels any waiting withdrawal, for example one that cannot be paid and holds back the others; the shares and their cost go back to its owner. Named by the curator. Not checked by Trustline.">
         <QueueTable v={v} refresh={refresh} who="manager" />
       </RoleSection>
-      <RoleSection title="Trustline owner" who={isEngineAdmin} holder={engine ? engine.admin : undefined} what="The administrator of the vault's Validation Engine, given to the engine at deployment (the account that deployed the vault). Holds the Trustline switch and can hand the engine over; neither is checked by Trustline.">
+      <RoleSection title="Trustline owner" who={isEngineAdmin || isNextEngineAdmin} holder={engine ? engine.admin : undefined} what="The administrator of the vault's Validation Engine, given to the engine at deployment (the account that deployed the vault). Holds the Trustline switch and can hand the engine over; neither is checked by Trustline.">
         <TrustlineCard v={v} engine={engine} />
-        <TrustlineSwitch v={v} engine={engine} refresh={refresh} />
+        <TrustlineSwitch v={v} engine={engine} refresh={refreshAll} />
       </RoleSection>
     </div>
   );
