@@ -8,7 +8,7 @@
 // owner on set_owner/set_curator/set_is_sentinel, the curator on submit and set_queue_manager,
 // allocators on allocate/deallocate (value: assets) and set_liquidity_adapter. Executing a due
 // timelocked operation (including set_fees and cap raises), revoke, cap cuts, cancel_withdrawal,
-// process_withdrawals and accrue need no Trustline approval. Built for stellar-vault 80700c5:
+// process_withdrawals and accrue need no Trustline approval. Built for stellar-vault b7b5104:
 // fee changes and cap raises go through the curator timelock, and a withdrawal the liquidity
 // cannot pay waits in a FIFO queue. Every call is signed with the connected account as the
 // transaction source.

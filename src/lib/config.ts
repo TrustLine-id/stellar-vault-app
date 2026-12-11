@@ -28,6 +28,7 @@ export const WASM = {
 /** Earlier builds of the reference vault still recognised by name. */
 export const EARLIER_CODE = {
   vault: [
+    { hash: "ebdf2634891ab4f6d709541f22de32c5812da05433b584a9c9e6328679e13c4d", commit: "80700c5", note: "the same contract, built with trustline-sdk 0.2 and soroban-sdk 27." },
     { hash: "65f7704a82c0c3921492a67e890965b439b4aededcf5e54ed98d1fe8c3616888", commit: "legacy build", note: "previous testnet build before the reproducible-build." },
     { hash: "1f11f04446a717bb3c2326e493de6605b8696b4496d573511e1c11097b748425", commit: "legacy build", note: "previous testnet build before the Trustline core WASM refresh." },
     { hash: "f72ed82574a02d24dd5e603bab41a64481b3625db0aa24ba89d1b393a6f2b57e", commit: "legacy build", note: "the same functions and roles, before its storage-lifetime update." },
@@ -41,10 +42,10 @@ export const EARLIER_CODE = {
  */
 export const REFERENCE_VAULT = {
   repo: "TrustLine-id/stellar-vault",
-  commit: "80700c5",
-  vault: env.VITE_WASM_VAULT ?? "ebdf2634891ab4f6d709541f22de32c5812da05433b584a9c9e6328679e13c4d",
+  commit: "b7b5104",
+  vault: env.VITE_WASM_VAULT ?? "8c5ad3276821c43e5b5d0f29a7f533f1f3cde9e8f7b5b03cfba14fc76939acb2",
   /** Its reference adapter (`dummy-adapter` in the same repository): holds what the vault allocates to it. */
-  adapter: env.VITE_WASM_REFERENCE_ADAPTER ?? "5e3b9d8081d3c10d883b66ddb3441c88a08796c80d4994786e4e9902b8e00700",
+  adapter: env.VITE_WASM_REFERENCE_ADAPTER ?? "6ab6fa65a751d2e4add6e4c617fb7a0153041f150c75998c71dc66e133b32162",
 };
 
 export const TRUSTLINE = {
