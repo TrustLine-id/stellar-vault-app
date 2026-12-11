@@ -22,7 +22,7 @@ export const cfg: Config = {
 
 /** Trustline's Validation Engine code (sha256 of the WASM): each vault gets its own engine. */
 export const WASM = {
-  engine: env.VITE_WASM_ENGINE ?? "d975aa687bcc029bcce7fb8c293a5b4745cd7db980270ec10f32682d8256962e",
+  engine: env.VITE_WASM_ENGINE ?? "9c7a17422f760ba8e9ab4e833a506edad20bdbc122139feb9efab584c091b6f8",
 };
 
 /** Earlier builds of the reference vault still recognised by name. */
@@ -49,7 +49,7 @@ export const REFERENCE_VAULT = {
 
 export const TRUSTLINE = {
   /** Trustline's registry on this network: the engines read which oracle accounts may publish approvals. */
-  registry: env.VITE_TRUSTLINE_REGISTRY ?? "CAOQSLSB4LGPE4JYWTCVURE76LQC5IZUOWLU3NLELXXD6ATNV6B6LHRT",
+  registry: env.VITE_TRUSTLINE_REGISTRY ?? "CCLUORGIQ4DCETWLRJ6QRBU6QEY6BEDHODHFN2IMYR4RPEYMOODQX5SW",
   /** Trustline's client dashboard, where a project registers its contracts and their policies. */
   dashboardUrl: env.VITE_TRUSTLINE_DASHBOARD_URL ?? "https://onboarding.trustline.id/",
 };
